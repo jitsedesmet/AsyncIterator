@@ -213,6 +213,28 @@ describe('WrappingIterator', () => {
     });
   });
 
+  describe('with a promised AsyncIterator source that temporarily runs out of items, wrapped with autoStart: false', () => {
+    it('should emit all items', async () => {
+      const queue = [];
+      const source = new AsyncIterator();
+      source.read = () => {
+        const item = queue.length > 0 ? queue.shift() : null;
+        source.readable = queue.length > 0;
+        return item;
+      };
+      const iterator = wrap(Promise.resolve(source), { autoStart: false });
+      const items = iterator.toArray();
+      for (const item of ['first', 'second', 'third']) {
+        await new Promise(resolve => setImmediate(resolve));
+        queue.push(item);
+        source.readable = true;
+      }
+      await new Promise(resolve => setImmediate(resolve));
+      source.close();
+      expect(await items).to.deep.equal(['first', 'second', 'third']);
+    });
+  });
+
   describe('with an empty iterable', () => {
     let iterator;
     before(() => { iterator = fromIterable((function * () { /* empty */ })()); });
