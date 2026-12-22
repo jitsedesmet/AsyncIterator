@@ -6,6 +6,7 @@ import {
   EmptyIterator,
   SingletonIterator,
   ArrayIterator,
+  range,
   scheduleTask,
 } from '../dist/asynciterator.js';
 
@@ -406,6 +407,47 @@ describe('MultiTransformIterator', () => {
       transformer._push('b');
       transformer.close();
       (await iterator.toArray()).should.eql(['b']);
+    });
+  });
+
+  describe('A MultiTransformIterator with transformers that already ended', () => {
+    let ended;
+    before(done => {
+      ended = new EmptyIterator();
+      ended.on('end', done);
+    });
+
+    it('should end if all transformers ended', async () => {
+      const iterator = new MultiTransformIterator(range(1, 6), { multiTransform: () => ended });
+      (await iterator.toArray()).should.eql([]);
+    });
+
+    it('should return the items of the other transformers', async () => {
+      const iterator = new MultiTransformIterator(range(1, 6), {
+        multiTransform: item => item % 2 === 0 ? new ArrayIterator([`t${item}`]) : ended,
+      });
+      (await iterator.toArray()).should.eql(['t2', 't4', 't6']);
+    });
+
+    it('should return the original items with optional set to true', async () => {
+      const iterator = new MultiTransformIterator(range(1, 6), { multiTransform: () => ended, optional: true });
+      (await iterator.toArray()).should.eql([1, 2, 3, 4, 5, 6]);
+    });
+  });
+
+  describe('A MultiTransformIterator with transformers that end while they are read', () => {
+    it('should end', async () => {
+      const iterator = new MultiTransformIterator(range(1, 6), {
+        multiTransform: () => {
+          const transformer = new AsyncIterator();
+          transformer.read = () => {
+            transformer._end();
+            return null;
+          };
+          return transformer;
+        },
+      });
+      (await iterator.toArray()).should.eql([]);
     });
   });
 

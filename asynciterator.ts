@@ -1837,6 +1837,11 @@ export class MultiTransformIterator<S, D = S> extends TransformIterator<S, D> {
     this._awaitingEvent = count >= 0;
     done();
     this._awaitingEvent = false;
+
+    // A transformer that ended before or while reading it emits no further events,
+    // so schedule another read to remove it
+    if (head && head.transformer.done)
+      taskScheduler(() => this._fillBuffer());
   }
 
   protected _fillBufferAsync() {
