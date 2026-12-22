@@ -1094,8 +1094,9 @@ export class BufferedIterator<T> extends AsyncIterator<T> {
 
     // If the buffer is becoming empty, either fill it or end the iterator
     if (!this._reading && buffer.length < this._maxBufferSize) {
-      // If the iterator is not closed and thus may still generate new items, fill the buffer
-      if (!this.closed)
+      // If the iterator may still generate new items, fill the buffer.
+      // While CLOSING, this completes the closing, which may generate terminating items
+      if (this._state < CLOSED)
         this._fillBufferAsync();
       // No new items will be generated, so if none are buffered, the iterator ends here
       else if (buffer.empty)

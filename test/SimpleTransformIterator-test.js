@@ -480,6 +480,23 @@ describe('SimpleTransformIterator', () => {
     });
   });
 
+  describe('A SimpleTransformIterator without autoStart and with a source that ended', () => {
+    it('should prepend and append items', async () => {
+      const iterator = new SimpleTransformIterator(new EmptyIterator(),
+        { autoStart: false, prepend: ['i'], append: ['I'] });
+      (await iterator.toArray()).should.deep.equal(['i', 'I']);
+    });
+
+    it('should not end before being read', async () => {
+      const iterator = new SimpleTransformIterator(new EmptyIterator(), { autoStart: false });
+      captureEvents(iterator, 'end');
+      await new Promise(resolve => setImmediate(resolve));
+      iterator._eventCounts.end.should.equal(0);
+      (await iterator.toArray()).should.deep.equal([]);
+      iterator._eventCounts.end.should.equal(1);
+    });
+  });
+
   describe('A SimpleTransformIterator with an append iterator that ended', () => {
     let iterator, source, append;
     before(() => {
